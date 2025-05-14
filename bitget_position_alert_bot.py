@@ -131,125 +131,90 @@ def send_telegram_message(message):
                 return False, f"API 요청 실패: {str(e)}"
 
 def check_positions():
-    """포지션 변화를 감지하고 알림을 전송합니다."""
     global previous_positions
-    
     try:
-        # 현재 포지션 정보 가져오기
         current_positions = get_positions()
-        
-        # 포지션이 없으면 처리하지 않음
         logger.info(f"현재 포지션 수: {len(current_positions)}")
         if not current_positions:
             logger.info("포지션 정보 없음")
             return
-            
-        # 활성화된 포지션 필터링 (사이즈가 0이 아닌 포지션)
-        active_positions = [p for p in current_positions if float(p.get('contractSize', 0)) != 0]
+        active_positions = [p for p in current_positions if float(p.get('contracts', 0)) != 0]
         logger.info(f"활성 포지션 수: {len(active_positions)}")
         
-        # 이전 포지션 정보가 없으면 현재 정보를 저장하고 종료
         if previous_positions is None:
             previous_positions = active_positions
             logger.info(f"초기 포지션 상태 저장됨: {len(active_positions)}개 포지션 감지")
-            
-            # 초기 포지션 정보 알림
             if active_positions:
                 now = datetime.now(KST).strftime('%Y-%m-%d %H:%M:%S')
                 exchange_rate = get_current_exchange_rate()
-                
                 initial_message = f"*🔍 현재 활성화된 포지션 정보 ({now} KST)*\n\n"
-                
                 for pos in active_positions:
                     symbol = pos.get('symbol', '알 수 없음')
                     side = "롱 🟢" if pos.get('side') == 'long' else "숏 🔴"
                     leverage = pos.get('leverage', 1)
                     entry_price = float(pos.get('entryPrice', 0))
-                    contract_size = float(pos.get('contractSize', 0))
-                    
-                    # USD 금액을 KRW로 환산
+                    contract_size = float(pos.get('contracts', 0))  # contracts 사용
                     position_value_usd = contract_size * entry_price
                     position_value_krw = position_value_usd * exchange_rate
-                    
                     pos_message = (
                         f"*{symbol}* {side}\n"
                         f"레버리지: {leverage}x\n"
                         f"진입가: ${format_number(entry_price)}\n"
-                        f"포지션 크기: {format_number(contract_size)}\n"
+                        f"포지션 크기: {format_number(contract_size, 4)}\n"
                         f"포지션 가치: ${format_number(position_value_usd)} (₩{format_number(position_value_krw)})\n\n"
                     )
-                    
                     initial_message += pos_message
-                
                 send_telegram_message(initial_message)
             return
-            
-        # 이전 포지션과 현재 포지션 비교하여 변경점 파악
+        
         previous_symbols = {p.get('symbol'): p for p in previous_positions}
         current_symbols = {p.get('symbol'): p for p in active_positions}
         
-        # 새로운 포지션 또는 변경된 포지션 감지
         for symbol, current_pos in current_symbols.items():
             previous_pos = previous_symbols.get(symbol)
-            
-            # 새로운 포지션이거나 포지션 크기가 변경된 경우
-            if previous_pos is None or float(previous_pos.get('contractSize', 0)) != float(current_pos.get('contractSize', 0)):
+            if previous_pos is None or float(previous_pos.get('contracts', 0)) != float(current_pos.get('contracts', 0)):
                 now = datetime.now(KST).strftime('%Y-%m-%d %H:%M:%S')
                 exchange_rate = get_current_exchange_rate()
-                
                 side = "롱 🟢" if current_pos.get('side') == 'long' else "숏 🔴"
                 leverage = current_pos.get('leverage', 1)
                 entry_price = float(current_pos.get('entryPrice', 0))
-                contract_size = float(current_pos.get('contractSize', 0))
-                
-                # USD 금액을 KRW로 환산
+                contract_size = float(current_pos.get('contracts', 0))  # contracts 사용
                 position_value_usd = contract_size * entry_price
                 position_value_krw = position_value_usd * exchange_rate
-                
                 if previous_pos is None:
-                    # 새로운 포지션
                     message = (
                         f"*🔔 새 포지션 진입 알림 ({now} KST)*\n\n"
                         f"*{symbol}* {side}\n"
                         f"레버리지: {leverage}x\n"
                         f"진입가: ${format_number(entry_price)}\n"
-                        f"포지션 크기: {format_number(contract_size)}\n"
+                        f"포지션 크기: {format_number(contract_size, 4)}\n"
                         f"포지션 가치: ${format_number(position_value_usd)} (₩{format_number(position_value_krw)})"
                     )
                 else:
-                    # 기존 포지션 크기 변경
-                    prev_size = float(previous_pos.get('contractSize', 0))
+                    prev_size = float(previous_pos.get('contracts', 0))
                     size_change = contract_size - prev_size
                     action = "증가" if size_change > 0 else "감소"
-                    
                     message = (
                         f"*🔄 포지션 변경 알림 ({now} KST)*\n\n"
                         f"*{symbol}* {side}\n"
                         f"레버리지: {leverage}x\n"
                         f"진입가: ${format_number(entry_price)}\n"
-                        f"포지션 크기: {format_number(contract_size)} ({action}: {format_number(abs(size_change))})\n"
+                        f"포지션 크기: {format_number(contract_size, 4)} ({action}: {format_number(abs(size_change), 4)})\n"
                         f"포지션 가치: ${format_number(position_value_usd)} (₩{format_number(position_value_krw)})"
                     )
-                
                 send_telegram_message(message)
         
-        # 종료된 포지션 감지
         for symbol, prev_pos in previous_symbols.items():
             if symbol not in current_symbols:
                 now = datetime.now(KST).strftime('%Y-%m-%d %H:%M:%S')
-                
                 side = "롱 🟢" if prev_pos.get('side') == 'long' else "숏 🔴"
-                
                 message = (
                     f"*❌ 포지션 종료 알림 ({now} KST)*\n\n"
                     f"*{symbol}* {side} 포지션이 종료되었습니다."
                 )
-                
                 send_telegram_message(message)
         
-        # 현재 상태를 이전 상태로 업데이트
         previous_positions = active_positions
-        
     except Exception as e:
         logger.error(f"포지션 확인 중 오류 발생: {e}")
 
