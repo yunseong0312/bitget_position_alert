@@ -347,3 +347,16 @@ def debug_telegram():
     
     # Flask 앱 실행
     app.run(host='0.0.0.0', port=port)
+
+@app.route('/test-positions', methods=['GET'])
+def test_positions():
+    try:
+        positions = get_positions()
+        return jsonify({
+            "status": "success",
+            "positions": positions,
+            "count": len(positions)
+        }), 200
+    except Exception as e:
+        logger.error(f"포지션 테스트 오류: {e}")
+        return jsonify({"status": "error", "message": str(e)}), 500
