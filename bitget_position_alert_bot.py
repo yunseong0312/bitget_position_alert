@@ -93,6 +93,7 @@ def format_number(number, decimals=2):
     """숫자를 지정된 소수점 자리수로 포맷팅합니다."""
     return '{:,.{prec}f}'.format(number, prec=decimals)
 
+##수정정
 def send_telegram_message(message):
     """텔레그램으로 메시지를 전송합니다."""
     telegram_api_url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/sendMessage"
@@ -111,7 +112,7 @@ def send_telegram_message(message):
             
             if response.status_code == 200 and response_data.get('ok'):
                 logger.info("텔레그램 메시지 전송 성공")
-                return True
+                return True, "메시지 전송 성공"
             else:
                 logger.error(f"텔레그램 메시지 전송 실패: {response_data}")
                 if attempt < max_retries - 1:
@@ -119,7 +120,7 @@ def send_telegram_message(message):
                     retry_delay *= 2  # 지수 백오프
                 else:
                     logger.error("최대 재시도 횟수 초과, 텔레그램 메시지 전송 실패")
-                    return False
+                    return False, f"메시지 전송 실패: {response_data}"
         except Exception as e:
             logger.error(f"텔레그램 API 요청 실패 (시도 {attempt+1}/{max_retries}): {e}")
             if attempt < max_retries - 1:
@@ -127,7 +128,7 @@ def send_telegram_message(message):
                 retry_delay *= 2  # 지수 백오프
             else:
                 logger.error("최대 재시도 횟수 초과, 텔레그램 API 요청 실패")
-                return False
+                return False, f"API 요청 실패: {str(e)}"
 
 def check_positions():
     """포지션 변화를 감지하고 알림을 전송합니다."""
@@ -304,6 +305,7 @@ if __name__ == "__main__":
     monitor_thread.start()
 
     # bitget_position_alert_bot.py (기존 코드에 추가)
+# bitget_position_alert_bot.py (기존 코드에 추가된 부분)
 def check_telegram_bot():
     """텔레그램 봇 정보를 확인합니다."""
     if not TELEGRAM_BOT_TOKEN:
