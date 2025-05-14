@@ -1,0 +1,1 @@
+web: gunicorn bitget_position_alert_bot:app
