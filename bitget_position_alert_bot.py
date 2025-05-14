@@ -139,11 +139,14 @@ def check_positions():
         current_positions = get_positions()
         
         # 포지션이 없으면 처리하지 않음
+        logger.info(f"현재 포지션 수: {len(current_positions)}")
         if not current_positions:
+            logger.info("포지션 정보 없음")
             return
             
         # 활성화된 포지션 필터링 (사이즈가 0이 아닌 포지션)
         active_positions = [p for p in current_positions if float(p.get('contractSize', 0)) != 0]
+        logger.info(f"활성 포지션 수: {len(active_positions)}")
         
         # 이전 포지션 정보가 없으면 현재 정보를 저장하고 종료
         if previous_positions is None:
@@ -251,11 +254,10 @@ def check_positions():
         logger.error(f"포지션 확인 중 오류 발생: {e}")
 
 def position_monitor_thread():
-    """포지션 모니터링 스레드 함수"""
+    logger.info("포지션 모니터링 스레드 시작")
     while True:
         try:
             check_positions()
-            # 30초마다 확인
             time.sleep(30)
         except Exception as e:
             logger.error(f"모니터링 스레드 오류: {e}")
