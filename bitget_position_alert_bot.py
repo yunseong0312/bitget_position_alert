@@ -302,6 +302,43 @@ if __name__ == "__main__":
     # 포지션 모니터링 스레드 시작
     monitor_thread = threading.Thread(target=position_monitor_thread, daemon=True)
     monitor_thread.start()
+
+    # bitget_position_alert_bot.py (기존 코드에 추가)
+def check_telegram_bot():
+    """텔레그램 봇 정보를 확인합니다."""
+    if not TELEGRAM_BOT_TOKEN:
+        logger.error("환경 변수 TELEGRAM_BOT_TOKEN이 설정되지 않았습니다.")
+        return False, "봇 토큰이 설정되지 않았습니다."
+    url = f"https://api.telegram.org/bot{TELEGRAM_BOT_TOKEN}/getMe"
+    try:
+        response = requests.get(url)
+        data = response.json()
+        logger.info(f"봇 정보 API 응답: {json.dumps(data, indent=2)}")
+        if data.get('ok'):
+            return True, data['result']
+        return False, data.get('description', '알 수 없는 오류')
+    except Exception as e:
+        logger.error(f"봇 정보 확인 중 오류 발생: {e}")
+        return False, str(e)
+
+@app.route('/debug-telegram')
+def debug_telegram():
+    """텔레그램 메시지 전송 디버그"""
+    env_status = {
+        "TELEGRAM_BOT_TOKEN": "설정됨" if TELEGRAM_BOT_TOKEN else "설정되지 않음",
+        "TELEGRAM_CHAT_ID": "설정됨" if TELEGRAM_CHAT_ID else "설정되지 않음",
+        "TELEGRAM_BOT_TOKEN_LENGTH": len(TELEGRAM_BOT_TOKEN) if TELEGRAM_BOT_TOKEN else 0,
+        "TELEGRAM_CHAT_ID_VALUE": TELEGRAM_CHAT_ID
+    }
+    bot_check_success, bot_info = check_telegram_bot()
+    test_message = "🧪 *텔레그램 디버그 테스트* 🧪\n\n이 메시지가 보이면 텔레그램 봇 설정이 정상입니다."
+    msg_success, msg_result = send_telegram_message(test_message)
+    result = {
+        "환경_변수_상태": env_status,
+        "봇_정보_확인": {"성공": bot_check_success, "결과": bot_info},
+        "메시지_전송_테스트": {"성공": msg_success, "결과": msg_result}
+    }
+    return jsonify(result)
     
     # 포트 설정 (Render에서는 환경 변수에서 포트를 가져옴)
     port = int(os.environ.get("PORT", 8080))
